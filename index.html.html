@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Bomberos Pedraza - Reporte de Guardia 72h (Sincronizado)</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    
+    <!-- Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background-color: #0f172a; transition: all 0.3s ease; }
+        body.light-mode { background-color: #f1f5f9; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #ef4444; border-radius: 10px; }
+        
+        .servicio-item, .unidad-item, .personal-item {
+            background-color: #1e293b;
+            border-bottom: 1px solid #334155;
+            transition: all 0.2s ease;
+        }
+        
+        .servicio-item:hover, .unidad-item:hover, .personal-item:hover {
+            background-color: #334155;
+            transform: translateX(5px);
+        }
+        
+        .servicio-nombre, .unidad-nombre, .personal-nombre { color: #f1f5f9; font-weight: 600; }
+        .servicio-rango, .unidad-detalle, .personal-info { color: #94a3b8; font-size: 10px; }
+        .servicio-cantidad { color: #f87171; font-weight: bold; }
+        
+        .estado-operativa { color: #10b981; }
+        .estado-mantenimiento { color: #f59e0b; }
+        .estado-fuera { color: #ef4444; }
+        .estado-combustible { color: #3b82f6; }
+        .estado-activo { color: #10b981; }
+        .estado-permiso { color: #3b82f6; }
+        .estado-reposo { color: #f59e0b; }
+        .estado-vacaciones { color: #8b5cf6; }
+        .estado-comision { color: #06b6d4; }
+        
+        .dia-card {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid #334155;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .dia-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            border-color: #ef4444;
+        }
+        
+        .historial-item {
+            background: #1e293b;
+            border: 1px solid #334155;
+            transition: all 0.2s ease;
+        }
+        
+        .historial-item:hover {
+            background: #334155;
+            transform: translateX(5px);
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid #334155;
+        }
+        
+        body.light-mode .servicio-item,
+        body.light-mode .unidad-item,
+        body.light-mode .personal-item,
+        body.light-mode .dia-card,
+        body.light-mode .historial-item,
+        body.light-mode .stat-card {
+            background-color: #f8fafc;
+            border-color: #e2e8f0;
+        }
+        
+        body.light-mode .servicio-nombre,
+        body.light-mode .unidad-nombre,
+        body.light-mode .personal-nombre { color: #1e293b; }
+        
+        body.light-mode .servicio-rango,
+        body.light-mode .unidad-detalle,
+        body.light-mode .personal-info { color: #64748b; }
+        
+        .servicio-stat-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            border-bottom: 1px solid #334155;
+            transition: all 0.2s ease;
+        }
+        
+        .servicio-stat-item:hover {
+            background-color: #334155;
+            transform: translateX(5px);
+        }
+        
+        body.light-mode .servicio-stat-item {
+            border-bottom-color: #e2e8f0;
+        }
+        
+        body.light-mode .servicio-stat-item:hover {
+            background-color: #e2e8f0;
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background-color: #334155;
+            border-radius: 4px;
+            overflow: hidden;
+            flex: 1;
+            margin: 0 12px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ef4444, #f97316);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        
+        .chart-container {
+            position: relative;
+            margin: 0 auto;
+        }
+        
+        .color-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .detalle-dia-servicio {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            border-bottom: 1px solid #334155;
+            transition: all 0.2s ease;
+            border-radius: 8px;
+        }
+        
+        .detalle-dia-servicio:hover {
+            background-color: #334155;
+            transform: translateX(5px);
+        }
+        
+        body.light-mode .detalle-dia-servicio {
+            border-bottom-color: #e2e8f0;
+        }
+        
+        body.light-mode .detalle-dia-servicio:hover {
+            background-color: #e2e8f0;
+        }
+        
+        .badge-dia {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="max-w-5xl mx-auto p-4 md:p-6 pb-20">
+        
+        <header class="flex flex-col md:flex-row items-center justify-between mb-6 pb-4 border-b border-slate-800">
+            <div class="flex items-center gap-4 mb-4 md:mb-0">
+                <div class="w-14 h-14 bg-red-600 rounded-full flex items-center justify-center shadow-lg border border-red-500 animate-pulse">
+                    <span class="font-black text-2xl text-white">🚒</span>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black text-white uppercase tracking-tight">
+                        Bomberos <span class="text-red-500">Pedraza</span>
+                    </h1>
+                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                        REPORTE DE GUARDIA - 72 HORAS (SINCRONIZADO)
+                    </p>
+                </div>
+            </div>
+            
+            <div class="flex gap-2">
+                <button id="btnModoOscuro" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs transition-all">🌙</button>
+                <button id="btnHistorial" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs transition-all">📜 Historial</button>
+                <button id="btnEstadisticas" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs transition-all">📊 Stats</button>
+            </div>
+        </header>
+
+        <div id="estadoConexion" class="mb-4 p-2 rounded-xl text-center text-xs font-bold bg-slate-800/50 text-yellow-400 flex items-center justify-between">
+            <span>🔌 Conectando con Firebase...</span>
+            <span id="indicadorSync" class="hidden">🔄 Sincronizando...</span>
+        </div>
+
+        <!-- REPORTES POR DÍA -->
+        <div class="mb-6">
+            <h2 class="text-sm font-bold text-orange-500 uppercase tracking-wider mb-4">📊 REPORTES POR DÍA DE GUARDIA (24H)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="dia-card rounded-xl p-4 fade-in" onclick="verDetalleDia(1)">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold text-orange-400">🗓️ DÍA 1</span>
+                        <span class="text-[10px] text-slate-500" id="dia1Fecha"></span>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-3xl font-black text-red-500" id="dia1Total">0</p>
+                        <p class="text-[10px] text-slate-400 uppercase tracking-wider">Servicios</p>
+                    </div>
+                    <div class="mt-3 flex justify-center">
+                        <button onclick="event.stopPropagation(); copiarReporteDia(1)" class="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[10px] font-bold transition-all flex items-center gap-1">📋 Copiar Reporte</button>
+                    </div>
+                </div>
+                
+                <div class="dia-card rounded-xl p-4 fade-in" onclick="verDetalleDia(2)">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold text-orange-400">🗓️ DÍA 2</span>
+                        <span class="text-[10px] text-slate-500" id="dia2Fecha"></span>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-3xl font-black text-red-500" id="dia2Total">0</p>
+                        <p class="text-[10px] text-slate-400 uppercase tracking-wider">Servicios</p>
+                    </div>
+                    <div class="mt-3 flex justify-center">
+                        <button onclick="event.stopPropagation(); copiarReporteDia(2)" class="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[10px] font-bold transition-all flex items-center gap-1">📋 Copiar Reporte</button>
+                    </div>
+                </div>
+                
+                <div class="dia-card rounded-xl p-4 fade-in" onclick="verDetalleDia(3)">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold text-orange-400">🗓️ DÍA 3</span>
+                        <span class="text-[10px] text-slate-500" id="dia3Fecha"></span>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-3xl font-black text-red-500" id="dia3Total">0</p>
+                        <p class="text-[10px] text-slate-400 uppercase tracking-wider">Servicios</p>
+                    </div>
+                    <div class="mt-3 flex justify-center">
+                        <button onclick="event.stopPropagation(); copiarReporteDia(3)" class="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[10px] font-bold transition-all flex items-center gap-1">📋 Copiar Reporte</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-slate-900/40 border border-slate-800 rounded-2xl p-5 md:p-6 shadow-xl fade-in">
+            
+            <!-- DATOS GENERALES -->
+            <div class="mb-6">
+                <h2 class="text-sm font-bold text-red-500 uppercase tracking-wider mb-4">📅 DATOS GENERALES</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                        <label class="text-[10px] uppercase text-slate-400 block mb-1">Turno *</label>
+                        <select id="turno" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white">
+                            <option value="A">Turno A</option><option value="B">Turno B</option><option value="C">Turno C</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] uppercase text-slate-400 block mb-1">Jefe de Turno *</label>
+                        <input type="text" id="jefeTurno" placeholder="Ej: Capitán Pedro Pérez" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="text-[10px] uppercase text-slate-400 block mb-1">Fecha Inicio (08:00 am) *</label>
+                        <input type="date" id="fechaInicio" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="text-[10px] uppercase text-slate-400 block mb-1">Fecha Fin (08:00 am) *</label>
+                        <input type="date" id="fechaFin" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white">
+                    </div>
+                </div>
+            </div>
+
+            <!-- PERSONAL DE GUARDIA -->
+            <div class="mb-6">
+                <h2 class="text-sm font-bold text-purple-500 uppercase tracking-wider mb-4">👥 PERSONAL DE GUARDIA</h2>
+                <div class="bg-slate-800/50 p-4 rounded-xl mb-4">
+                    <div class="flex justify-center">
+                        <button id="btnAgregarPersonal" class="bg-purple-600 hover:bg-purple-700 px-6 py-3 rounded-lg text-sm font-bold transition-all hover:scale-105 flex items-center gap-2">➕ Agregar Funcionario</button>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <label class="text-[10px] uppercase text-slate-400">📋 LISTA DE PERSONAL</label>
+                        <button id="btnLimpiarPersonal" class="text-[10px] text-red-400 underline">Limpiar</button>
+                    </div>
+                    <div id="listaPersonal" class="bg-slate-950 border border-slate-800 rounded-xl min-h-[150px] max-h-[300px] overflow-y-auto">
+                        <div id="personalVacia" class="text-center py-8 text-slate-500 text-sm">No hay personal registrado</div>
+                        <div id="contenedorPersonal" class="hidden"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTROL DE UNIDADES -->
+            <div class="mb-6">
+                <h2 class="text-sm font-bold text-blue-500 uppercase tracking-wider mb-4">🚒 CONTROL DE UNIDADES</h2>
+                <div class="bg-slate-800/50 p-4 rounded-xl mb-4">
+                    <div class="flex flex-col gap-3">
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <select id="selectUnidad" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                                <option value="">-- Seleccione Unidad --</option>
+                                <option value="Unidad 03 VIR">🚒 Unidad 03 VIR</option>
+                                <option value="Unidad 05 Ambulancia">🚑 Unidad 05 Ambulancia</option>
+                                <option value="Unidad 06 Apoyo">🛻 Unidad 06 Apoyo</option>
+                                <option value="Unidad 07 Cisterna">💧 Unidad 07 Cisterna</option>
+                                <option value="Unidad 04 Moto">🏍️ Unidad 04 Moto</option>
+                                <option value="Unidad 05 Moto">🏍️ Unidad 05 Moto</option>
+                            </select>
+                            <select id="selectEstadoUnidad" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                                <option value="Operativa">✅ Operativa</option>
+                                <option value="Mantenimiento">🔧 En Mantenimiento</option>
+                                <option value="Fuera de Servicio">❌ Fuera de Servicio</option>
+                                <option value="Combustible Bajo">⛽ Combustible Bajo</option>
+                            </select>
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <textarea id="detalleUnidad" rows="2" placeholder="Detalles adicionales" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white resize-none"></textarea>
+                            <div class="flex justify-end">
+                                <button id="btnAgregarUnidad" class="bg-blue-600 hover:bg-blue-700 px-6 py-2 rounded-lg text-xs font-bold transition-all hover:scale-105">➕ Registrar Unidad</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <label class="text-[10px] uppercase text-slate-400">📋 ESTADO DE UNIDADES</label>
+                        <button id="btnLimpiarUnidades" class="text-[10px] text-red-400 underline">Limpiar</button>
+                    </div>
+                    <div id="listaUnidades" class="bg-slate-950 border border-slate-800 rounded-xl min-h-[150px] max-h-[250px] overflow-y-auto">
+                        <div id="unidadesVacia" class="text-center py-8 text-slate-500 text-sm">No hay unidades registradas</div>
+                        <div id="contenedorUnidades" class="hidden"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SERVICIOS -->
+            <div class="mb-6">
+                <h2 class="text-sm font-bold text-red-500 uppercase tracking-wider mb-4">🚑 SERVICIOS REALIZADOS</h2>
+                <div class="mb-3">
+                    <input type="text" id="buscarServicio" placeholder="🔍 Buscar servicio..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-sm text-white">
+                </div>
+                <div class="bg-slate-800/50 p-4 rounded-xl mb-4">
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <select id="selectServicio" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                            <option value="">-- Seleccione --</option>
+                        </select>
+                        <div class="flex gap-2">
+                            <input type="number" id="cantidadServicio" value="1" min="1" class="w-24 bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white text-center">
+                            <button id="btnAgregarServicio" class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg text-xs font-bold transition-all hover:scale-105">➕ Agregar</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-800/50 p-4 rounded-xl mb-4">
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="servicioPersonalizado" placeholder="Servicio personalizado..." class="flex-1 bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                        <div class="flex gap-2">
+                            <input type="number" id="cantidadPersonalizado" value="1" min="1" class="w-24 bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white text-center">
+                            <button id="btnAgregarPersonalizado" class="bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded-lg text-xs font-bold transition-all hover:scale-105">✚ Agregar</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <label class="text-[10px] uppercase text-slate-400">📋 SERVICIOS CUANTIFICADOS</label>
+                        <div class="flex gap-2">
+                            <button id="btnExportarCSV" class="text-[10px] text-green-400 underline">📊 Exportar CSV</button>
+                            <button id="btnLimpiarTodo" class="text-[10px] text-red-400 underline">Limpiar</button>
+                        </div>
+                    </div>
+                    <div id="listaServicios" class="bg-slate-950 border border-slate-800 rounded-xl min-h-[150px] max-h-[300px] overflow-y-auto">
+                        <div id="listaVacia" class="text-center py-8 text-slate-500 text-sm">No hay servicios</div>
+                        <div id="contenedorItems" class="hidden"></div>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-800">
+                    <div class="flex justify-between items-center bg-red-600/10 p-3 rounded-xl">
+                        <span class="text-sm font-black text-red-400">📊 TOTAL SERVICIOS</span>
+                        <span id="totalGeneral" class="text-2xl font-black text-red-500">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OBSERVACIONES -->
+            <div class="mb-6">
+                <h2 class="text-sm font-bold text-red-500 uppercase tracking-wider mb-4">📝 OBSERVACIONES GENERALES</h2>
+                <div class="bg-slate-800/50 p-4 rounded-xl mb-4">
+                    <textarea id="nuevaObservacion" rows="2" placeholder="Escriba una observación general..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white resize-none"></textarea>
+                    <div class="flex gap-2 mt-2 flex-wrap">
+                        <button class="sugerencia text-[10px] bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded transition-all">🔧 Equipo dañado</button>
+                        <button class="sugerencia text-[10px] bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded transition-all">⛽ Combustible bajo</button>
+                        <button class="sugerencia text-[10px] bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded transition-all">🛠️ Mantenimiento necesario</button>
+                    </div>
+                    <div class="flex justify-end mt-2">
+                        <button id="btnAgregarObservacion" class="bg-blue-600 hover:bg-blue-700 px-5 py-2 rounded-lg text-xs font-bold transition-all hover:scale-105">➕ Agregar</button>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <label class="text-[10px] uppercase text-slate-400">📋 LISTA DE OBSERVACIONES</label>
+                        <button id="btnLimpiarObservaciones" class="text-[10px] text-red-400 underline">Limpiar</button>
+                    </div>
+                    <div id="listaObservaciones" class="bg-slate-950 border border-slate-800 rounded-xl min-h-[100px] max-h-[200px] overflow-y-auto p-2">
+                        <div id="observacionesVacia" class="text-center py-8 text-slate-500 text-sm">No hay observaciones</div>
+                        <div id="contenedorObservaciones" class="hidden"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-3 justify-end pt-4 border-t border-slate-800">
+                <button id="btnGuardarReporte" class="px-5 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold transition-all hover:scale-105">💾 Guardar Reporte</button>
+                <button id="btnGenerarPDF" class="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black uppercase transition-all hover:scale-105">📄 GENERAR PDF</button>
+                <button id="btnCompartir" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase transition-all hover:scale-105">📤 COMPARTIR</button>
+                <button id="btnResetContadores" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all hover:scale-105">🔄 Reset Contadores</button>
+            </div>
+        </div>
+
+        <footer class="mt-8 text-center text-[10px] text-slate-600 border-t border-slate-800 pt-6">
+            © 2026 Cuerpo de Bomberos de Pedraza - Barinas | Versión 2.0 (Sincronizado)
+        </footer>
+    </div>
+    
+    <!-- Modal Personal -->
+    <div id="modalPersonal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 rounded-2xl max-w-md w-full">
+            <div class="p-4 border-b border-slate-800 flex justify-between items-center">
+                <h3 id="modalPersonalTitle" class="text-lg font-bold text-white">➕ Agregar Funcionario</h3>
+                <button id="cerrarModalPersonal" class="text-slate-400 hover:text-white text-2xl">&times;</button>
+            </div>
+            <div class="p-4">
+                <div class="space-y-3">
+                    <div><label class="text-xs uppercase text-slate-400 block mb-1">Nombre Completo *</label><input type="text" id="personalNombre" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white"></div>
+                    <div><label class="text-xs uppercase text-slate-400 block mb-1">Jerarquía *</label>
+                        <select id="personalJerarquia" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                            <option value="">-- Seleccione --</option>
+                            <option value="Bombero">🧯 Bombero</option><option value="Distinguido">⭐ Distinguido</option>
+                            <option value="Cabo 2">🎖️ Cabo 2</option><option value="Cabo 1">🎖️ Cabo 1</option>
+                            <option value="Sargento 2">📌 Sargento 2</option><option value="Sargento 1">📌 Sargento 1</option>
+                            <option value="Sargento Mayor">📌 Sargento Mayor</option><option value="Teniente">👨‍✈️ Teniente</option>
+                            <option value="Primer Teniente">👨‍✈️ Primer Teniente</option><option value="Capitan">👨‍✈️ Capitán</option>
+                            <option value="Mayor">👨‍✈️ Mayor</option><option value="Teniente Coronel">👨‍✈️ Teniente Coronel</option>
+                            <option value="Coronel">👨‍✈️ Coronel</option><option value="General">👨‍✈️ General</option>
+                        </select>
+                    </div>
+                    <div><label class="text-xs uppercase text-slate-400 block mb-1">Cargo *</label><input type="text" id="personalCargo" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white"></div>
+                    <div><label class="text-xs uppercase text-slate-400 block mb-1">Estado *</label>
+                        <select id="personalEstado" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                            <option value="Activo">✅ Activo</option><option value="Permiso">📋 De permiso</option>
+                            <option value="Reposo">🛌 De reposo</option><option value="Vacaciones">🏖️ De vacaciones</option>
+                            <option value="Comisión">📤 En comisión</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-800 flex justify-end gap-2">
+                <button id="cancelarPersonal" class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">Cancelar</button>
+                <button id="guardarPersonal" class="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Historial -->
+    <div id="modalHistorial" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-hidden">
+            <div class="p-4 border-b border-slate-800 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-white">📜 Historial de Reportes</h3>
+                <button id="cerrarModalHistorial" class="text-slate-400 hover:text-white text-2xl">&times;</button>
+            </div>
+            <div id="contenidoHistorial" class="p-4 overflow-y-auto max-h-[70vh]"><div class="text-center py-8 text-slate-500">Cargando historial...</div></div>
+        </div>
+    </div>
+    
+    <!-- Modal Estadísticas -->
+    <div id="modalEstadisticas" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+            <div class="p-4 border-b border-slate-800 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-white">📊 Estadísticas de Servicios</h3>
+                <button id="cerrarModalEstadisticas" class="text-slate-400 hover:text-white text-2xl">&times;</button>
+            </div>
+            <div id="contenidoEstadisticas" class="p-4 overflow-y-auto max-h-[80vh]">
+                <div class="text-center py-8 text-slate-500">Cargando estadísticas...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // CONFIGURACIÓN DE FIREBASE
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyB8H_zzIWZ0TAoYJM1FbJ_a-uv7Kzzb4E8",
+            authDomain: "reportesbomberospedraza.firebaseapp.com",
+            projectId: "reportesbomberospedraza",
+            storageBucket: "reportesbomberospedraza.firebasestorage.app",
+            messagingSenderId: "872707089111",
+            appId: "1:872707089111:web:67b1dd2f39c14be6130692"
+        };
+
+        let app, auth, db, firebaseOK = false, currentUser = null, syncEnabled = false;
+        let chartInstance = null;
+        
+        try {
+            app = firebase.initializeApp(firebaseConfig);
+            auth = firebase.auth();
+            db = firebase.firestore();
+            firebaseOK = true;
+            console.log("✅ Firebase SDK cargado");
+        } catch(e) { console.error("❌ Error Firebase:", e); }
+
+        const estadoDiv = document.getElementById('estadoConexion');
+        const indicadorSync = document.getElementById('indicadorSync');
+
+        const CATALOGO_SERVICIOS = [
+            "Traslados", "Toma de Tensión Arterial", "Suministro de Medicamentos", "Nebulización",
+            "Abastecimiento de Agua", "Guardia de Seguridad y Prevención", "Frente Preventivo",
+            "Preparación Ciudadana", "Apoyo Institucional", "Colisión entre Vehículos",
+            "Colisión Vehículo-Moto", "Colisión entre Motos", "Derrape de Moto", "Volcamiento",
+            "Atropello", "Lesionado en Accidente de Tránsito", "Fallecido en Accidente de Tránsito",
+            "Inspección de Avispas", "Inspección de Abejas", "Reubicación de Avispas", "Reubicación de Abejas"
+        ];
+
+        let servicios = [], observaciones = [], unidades = [], personal = [], contadores = {}, editandoPersonalIndex = null;
+
+        const coloresGrafico = [
+            '#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#10b981', 
+            '#14b8a6', '#06b6d4', '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6',
+            '#a855f7', '#d946ef', '#ec4899', '#f43f5e', '#fb923c', '#fbbf24',
+            '#a3e635', '#34d399', '#2dd4bf', '#22d3ee', '#60a5fa', '#c084fc'
+        ];
+
+        // FUNCIONES DE UTILIDAD
+        function getPersonalEstadoIcono(e) { return { 'Activo':'✅','Permiso':'📋','Reposo':'🛌','Vacaciones':'🏖️','Comisión':'📤' }[e]||'❓'; }
+        function getPersonalEstadoClase(e) { return { 'Activo':'estado-activo','Permiso':'estado-permiso','Reposo':'estado-reposo','Vacaciones':'estado-vacaciones','Comisión':'estado-comision' }[e]||''; }
+        function getEstadoIcono(e) { return { 'Operativa':'✅','Mantenimiento':'🔧','Fuera de Servicio':'❌','Combustible Bajo':'⛽' }[e]||'❓'; }
+        function getEstadoClase(e) { return { 'Operativa':'estado-operativa','Mantenimiento':'estado-mantenimiento','Fuera de Servicio':'estado-fuera','Combustible Bajo':'estado-combustible' }[e]||''; }
+        
+        async function mostrarAlerta(t,m,tipo='success') { const Toast=Swal.mixin({toast:true,position:'top-end',showConfirmButton:false,timer:3000}); await Toast.fire({icon:tipo,title:m}); }
+        async function mostrarConfirmacion(t,m) { return await Swal.fire({title:t,text:m,icon:'warning',showCancelButton:true,confirmButtonColor:'#ef4444',confirmButtonText:'Sí'}).then(r=>r.isConfirmed); }
+
+        function formatearFechaDia(f,d){ if(!f) return 'Fecha no definida'; const fecha=new Date(f); fecha.setDate(fecha.getDate()+d); const fi=new Date(fecha), ff=new Date(fecha); ff.setDate(ff.getDate()+1); return `${fi.toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})} 08:00 am - ${ff.toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})} 08:00 am`; }
+        
+        function actualizarReportesPorDia(){
+            const fi=document.getElementById('fechaInicio').value;
+            if(fi){
+                document.getElementById('dia1Fecha').innerHTML=formatearFechaDia(fi,0);
+                document.getElementById('dia2Fecha').innerHTML=formatearFechaDia(fi,1);
+                document.getElementById('dia3Fecha').innerHTML=formatearFechaDia(fi,2);
+            }
+            
+            // Calcular totales por día según los timestamps reales
+            const totales = calcularTotalesPorDia();
+            document.getElementById('dia1Total').textContent = totales.dia1;
+            document.getElementById('dia2Total').textContent = totales.dia2;
+            document.getElementById('dia3Total').textContent = totales.dia3;
+        }
+        
+        // NUEVA FUNCIÓN: Calcular servicios por día según timestamp real
+        function calcularServiciosPorDia() {
+            const fechaInicio = document.getElementById('fechaInicio').value;
+            if (!fechaInicio) return { dia1: [], dia2: [], dia3: [] };
+            
+            const inicioDia1 = new Date(fechaInicio);
+            inicioDia1.setHours(8, 0, 0, 0);
+            
+            const finDia1 = new Date(inicioDia1);
+            finDia1.setDate(finDia1.getDate() + 1);
+            
+            const inicioDia2 = new Date(finDia1);
+            const finDia2 = new Date(inicioDia2);
+            finDia2.setDate(finDia2.getDate() + 1);
+            
+            const inicioDia3 = new Date(finDia2);
+            const finDia3 = new Date(inicioDia3);
+            finDia3.setDate(finDia3.getDate() + 1);
+            
+            const serviciosDia1 = [];
+            const serviciosDia2 = [];
+            const serviciosDia3 = [];
+            
+            servicios.forEach(serv => {
+                if (serv.items && serv.items.length > 0) {
+                    serv.items.forEach(item => {
+                        const fechaServicio = new Date(item.timestamp);
+                        if (fechaServicio >= inicioDia1 && fechaServicio < finDia1) {
+                            serviciosDia1.push({ nombre: serv.nombre, numero: item.numero, timestamp: item.timestamp });
+                        } else if (fechaServicio >= inicioDia2 && fechaServicio < finDia2) {
+                            serviciosDia2.push({ nombre: serv.nombre, numero: item.numero, timestamp: item.timestamp });
+                        } else if (fechaServicio >= inicioDia3 && fechaServicio < finDia3) {
+                            serviciosDia3.push({ nombre: serv.nombre, numero: item.numero, timestamp: item.timestamp });
+                        }
+                    });
+                }
+            });
+            
+            return { dia1: serviciosDia1, dia2: serviciosDia2, dia3: serviciosDia3 };
+        }
+        
+        function calcularTotalesPorDia() {
+            const porDia = calcularServiciosPorDia();
+            return {
+                dia1: porDia.dia1.length,
+                dia2: porDia.dia2.length,
+                dia3: porDia.dia3.length
+            };
+        }
+        
+        // Agrupar servicios por nombre para mostrar en detalle
+        function agruparServiciosPorNombre(serviciosLista) {
+            const agrupados = {};
+            serviciosLista.forEach(item => {
+                if (!agrupados[item.nombre]) {
+                    agrupados[item.nombre] = { cantidad: 0, numeros: [] };
+                }
+                agrupados[item.nombre].cantidad++;
+                agrupados[item.nombre].numeros.push(item.numero);
+            });
+            return agrupados;
+        }
+
+        // VER DETALLE DEL DÍA (SOLO SERVICIOS, SIN PERSONAL NI UNIDADES)
+        window.verDetalleDia = function(dia) {
+            const fechaInicio = document.getElementById('fechaInicio').value;
+            if (!fechaInicio) {
+                mostrarAlerta('Error', 'Complete la fecha de inicio primero', 'warning');
+                return;
+            }
+            
+            const jefe = document.getElementById('jefeTurno').value.trim() || 'No especificado';
+            const turno = document.getElementById('turno').value;
+            const rangoFecha = formatearFechaDia(fechaInicio, dia - 1);
+            
+            const serviciosPorDia = calcularServiciosPorDia();
+            let listaServicios = [];
+            let tituloDia = "";
+            
+            if (dia === 1) {
+                listaServicios = serviciosPorDia.dia1;
+                tituloDia = "DÍA 1";
+            } else if (dia === 2) {
+                listaServicios = serviciosPorDia.dia2;
+                tituloDia = "DÍA 2";
+            } else {
+                listaServicios = serviciosPorDia.dia3;
+                tituloDia = "DÍA 3";
+            }
+            
+            const agrupados = agruparServiciosPorNombre(listaServicios);
+            const totalDia = listaServicios.length;
+            
+            let serviciosHtml = '';
+            if (Object.keys(agrupados).length > 0) {
+                // Ordenar por nombre
+                const ordenados = Object.entries(agrupados).sort((a,b) => a[0].localeCompare(b[0]));
+                ordenados.forEach(([nombre, data]) => {
+                    const numerosOrdenados = data.numeros.sort((a,b) => a - b);
+                    const rangoNumeros = numerosOrdenados.length === 1 ? 
+                        `Nº ${numerosOrdenados[0].toString().padStart(3, '0')}` : 
+                        `Nº ${numerosOrdenados[0].toString().padStart(3, '0')} - ${numerosOrdenados[numerosOrdenados.length-1].toString().padStart(3, '0')}`;
+                    serviciosHtml += `
+                        <div class="detalle-dia-servicio rounded-lg">
+                            <div class="flex-1">
+                                <span class="font-semibold text-base">${escapeHtml(nombre)}</span>
+                                <div class="text-xs text-slate-400 mt-1">${rangoNumeros}</div>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xl font-bold text-red-500">${data.cantidad}</span>
+                                <span class="text-xs text-slate-400 ml-1">servicios</span>
+                            </div>
+                        </div>
+                    `;
+                });
+            } else {
+                serviciosHtml = '<div class="text-center py-8 text-slate-500">📭 No hay servicios registrados para este día</div>';
+            }
+            
+            Swal.fire({
+                title: `📅 ${tituloDia} - REPORTE DE 24 HORAS`,
+                html: `
+                    <div class="text-left max-h-[70vh] overflow-y-auto px-2">
+                        <div class="bg-slate-100 dark:bg-slate-800 p-4 rounded-lg mb-4">
+                            <p class="text-sm"><strong>📆 Período:</strong> ${rangoFecha}</p>
+                            <p class="text-sm"><strong>👤 Jefe de Turno:</strong> ${escapeHtml(jefe)}</p>
+                            <p class="text-sm"><strong>🔄 Turno:</strong> ${turno}</p>
+                            <div class="mt-3 pt-2 border-t border-slate-700">
+                                <p class="text-lg font-bold text-red-500 text-center">📊 Total servicios: ${totalDia}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <h4 class="font-bold text-red-500 mb-3 text-center">🚑 SERVICIOS REALIZADOS</h4>
+                            <div class="space-y-2">
+                                ${serviciosHtml}
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4 pt-3 border-t border-slate-700 text-center">
+                            <p class="text-xs italic text-slate-400">"DISCIPLINA Y ABNEGACIÓN"</p>
+                            <p class="text-[10px] text-slate-500 mt-2">Reporte generado el ${new Date().toLocaleString()}</p>
+                        </div>
+                    </div>
+                `,
+                width: '550px',
+                showCloseButton: true,
+                showConfirmButton: false,
+                showCancelButton: true,
+                cancelButtonText: 'Cerrar',
+                cancelButtonColor: '#6b7280',
+                customClass: { popup: 'dark:bg-slate-900 bg-white' }
+            });
+        };
+
+        window.copiarReporteDia = function(dia){
+            const fi=document.getElementById('fechaInicio').value;
+            if(!fi){ mostrarAlerta('Error','Complete fecha de inicio','warning'); return; }
+            const jefe=document.getElementById('jefeTurno').value.trim()||'No especificado';
+            const turno=document.getElementById('turno').value;
+            const rangoFecha = formatearFechaDia(fi, dia - 1);
+            
+            const serviciosPorDia = calcularServiciosPorDia();
+            let listaServicios = [];
+            if (dia === 1) listaServicios = serviciosPorDia.dia1;
+            else if (dia === 2) listaServicios = serviciosPorDia.dia2;
+            else listaServicios = serviciosPorDia.dia3;
+            
+            const agrupados = agruparServiciosPorNombre(listaServicios);
+            const totalDia = listaServicios.length;
+            
+            let reporte = `🚒 BOMBEROS PEDRAZA - REPORTE DÍA ${dia}\n`;
+            reporte += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+            reporte += `📅 PERÍODO: ${rangoFecha}\n`;
+            reporte += `👤 JEFE DE TURNO: ${jefe}\n`;
+            reporte += `🔄 TURNO: ${turno}\n`;
+            reporte += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+            reporte += `📊 SERVICIOS REALIZADOS (Total: ${totalDia}):\n`;
+            
+            if (Object.keys(agrupados).length > 0) {
+                const ordenados = Object.entries(agrupados).sort((a,b) => a[0].localeCompare(b[0]));
+                ordenados.forEach(([nombre, data]) => {
+                    const numerosOrdenados = data.numeros.sort((a,b) => a - b);
+                    const rangoNumeros = numerosOrdenados.length === 1 ? 
+                        `Nº ${numerosOrdenados[0].toString().padStart(3, '0')}` : 
+                        `Nº ${numerosOrdenados[0].toString().padStart(3, '0')} - ${numerosOrdenados[numerosOrdenados.length-1].toString().padStart(3, '0')}`;
+                    reporte += `   • ${nombre}: ${data.cantidad} (${rangoNumeros})\n`;
+                });
+            } else {
+                reporte += `   • No hay servicios registrados\n`;
+            }
+            
+            reporte += `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+            reporte += `"DISCIPLINA Y ABNEGACIÓN"\n`;
+            reporte += `📅 Generado: ${new Date().toLocaleString()}`;
+            
+            navigator.clipboard.writeText(reporte).then(()=>mostrarAlerta('Copiado',`Reporte Día ${dia} copiado`));
+        };
+
+        function totalServicios(){ return servicios.reduce((s,i)=>s + (i.items ? i.items.length : 0), 0); }
+        function formatear(n){ return n.toString().padStart(3,'0'); }
+        function rangoTexto(nums){ if(!nums||!nums.length) return ''; if(nums.length===1) return `Nº ${formatear(nums[0])}`; return `Nº ${formatear(nums[0])} - ${formatear(nums[nums.length-1])}`; }
+
+        // FIRESTORE FUNCTIONS
+        async function syncToFirestore(){
+            if(!syncEnabled||!currentUser) return false;
+            indicadorSync.classList.remove('hidden');
+            try{
+                await db.collection('reportesActivos').doc('reporte_actual').set({
+                    turno:document.getElementById('turno').value,
+                    jefeTurno:document.getElementById('jefeTurno').value,
+                    fechaInicio:document.getElementById('fechaInicio').value,
+                    fechaFin:document.getElementById('fechaFin').value,
+                    servicios,observaciones,unidades,personal,
+                    contadores,
+                    totalServicios:totalServicios(),
+                    fechaActualizacion:firebase.firestore.FieldValue.serverTimestamp(),
+                    usuario:currentUser.uid
+                });
+                indicadorSync.classList.add('hidden');
+                return true;
+            }catch(e){ indicadorSync.classList.add('hidden'); return false; }
+        }
+
+        async function loadFromFirestore(){
+            if(!syncEnabled||!currentUser) return false;
+            indicadorSync.classList.remove('hidden');
+            try{
+                const doc=await db.collection('reportesActivos').doc('reporte_actual').get();
+                if(doc.exists){
+                    const d=doc.data();
+                    document.getElementById('turno').value=d.turno||'A';
+                    document.getElementById('jefeTurno').value=d.jefeTurno||'';
+                    document.getElementById('fechaInicio').value=d.fechaInicio||'';
+                    document.getElementById('fechaFin').value=d.fechaFin||'';
+                    if(d.servicios) servicios=d.servicios;
+                    if(d.observaciones) observaciones=d.observaciones;
+                    if(d.unidades) unidades=d.unidades;
+                    if(d.personal) personal=d.personal;
+                    if(d.contadores) contadores=d.contadores;
+                    renderizarServicios(); renderizarObservaciones(); renderizarUnidades(); renderizarPersonal(); actualizarReportesPorDia();
+                }
+                indicadorSync.classList.add('hidden');
+                return true;
+            }catch(e){ indicadorSync.classList.add('hidden'); return false; }
+        }
+
+        async function guardarReporteHistorial(){
+            if(!syncEnabled||!currentUser){ mostrarAlerta('Sin conexión','No se puede guardar','warning'); return; }
+            const jefe=document.getElementById('jefeTurno').value.trim();
+            if(!jefe){ mostrarAlerta('Datos incompletos','Complete Jefe de Turno','warning'); return; }
+            try{
+                await db.collection('reportesHistorial').add({
+                    turno:document.getElementById('turno').value,
+                    jefeTurno:jefe,
+                    fechaInicio:document.getElementById('fechaInicio').value,
+                    fechaFin:document.getElementById('fechaFin').value,
+                    servicios,observaciones,unidades,personal,
+                    totalServicios:totalServicios(),
+                    fechaCreacion:firebase.firestore.FieldValue.serverTimestamp(),
+                    usuario:currentUser.uid
+                });
+                mostrarAlerta('Guardado','Reporte guardado en el historial','success');
+            }catch(e){ mostrarAlerta('Error','No se pudo guardar','error'); }
+        }
+
+        async function cargarHistorial(){
+            if(!syncEnabled||!currentUser){ document.getElementById('contenidoHistorial').innerHTML='<div class="text-center py-8 text-red-400">⚠️ Sin conexión</div>'; return; }
+            document.getElementById('contenidoHistorial').innerHTML='<div class="text-center py-8">Cargando...</div>';
+            try{
+                const reports=await db.collection('reportesHistorial').orderBy('fechaCreacion','desc').limit(30).get();
+                if(reports.empty){ document.getElementById('contenidoHistorial').innerHTML='<div class="text-center py-8 text-slate-400">📭 No hay reportes</div>'; return; }
+                let html='<div class="space-y-3">';
+                reports.forEach(doc=>{
+                    const d=doc.data();
+                    const fecha=d.fechaCreacion?new Date(d.fechaCreacion.toDate()).toLocaleString():'Fecha desconocida';
+                    html+=`<div class="historial-item p-4 rounded-lg"><div class="flex justify-between flex-wrap gap-2"><div><span class="text-sm font-bold text-red-400">Turno ${d.turno}</span><span class="text-xs bg-purple-600 px-2 py-0.5 rounded ml-2">${d.jefeTurno}</span><p class="text-xs text-slate-400 mt-1">📅 ${d.fechaInicio} al ${d.fechaFin}</p><p class="text-xs">📊 Total: ${d.totalServicios} | 👥 ${d.personal?.length||0} | 🚒 ${d.unidades?.length||0}</p><p class="text-[10px] text-slate-500">🕐 ${fecha}</p></div><div class="flex gap-2"><button onclick="verDetalleReporte('${doc.id}')" class="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs">👁️ Ver</button><button onclick="eliminarReporteHistorial('${doc.id}')" class="px-3 py-1 rounded-lg bg-red-600 text-white text-xs">🗑️</button></div></div></div>`;
+                });
+                html+='</div>';
+                document.getElementById('contenidoHistorial').innerHTML=html;
+            }catch(e){ document.getElementById('contenidoHistorial').innerHTML='<div class="text-center py-8 text-red-400">Error cargando</div>'; }
+        }
+
+        window.verDetalleReporte=async(id)=>{
+            try{
+                const doc=await db.collection('reportesHistorial').doc(id).get();
+                const d=doc.data();
+                let serviciosHtml='<ul class="list-disc pl-5 max-h-40 overflow-y-auto">';
+                if(d.servicios && d.servicios.length>0){
+                    d.servicios.forEach(s=>{ 
+                        const cant = s.items ? s.items.length : s.cantidad;
+                        serviciosHtml+=`<li class="text-sm">${s.nombre}: ${cant}</li>`;
+                    });
+                } else { serviciosHtml+='<li class="text-sm text-slate-500">No hay servicios</li>'; }
+                serviciosHtml+='</ul>';
+                Swal.fire({title:`Reporte Turno ${d.turno}`,html:`<div class="text-left"><p><strong>Jefe:</strong> ${d.jefeTurno}</p><p><strong>Fechas:</strong> ${d.fechaInicio} al ${d.fechaFin}</p><p><strong>Total Servicios:</strong> ${d.totalServicios}</p><hr><p><strong>👥 Personal:</strong> ${d.personal?.length||0}</p><p><strong>🚒 Unidades:</strong> ${d.unidades?.length||0}</p><hr><p><strong>📋 Servicios:</strong></p>${serviciosHtml}</div>`,width:'550px'});
+            }catch(e){ mostrarAlerta('Error','No se pudo cargar','error'); }
+        };
+
+        window.eliminarReporteHistorial=async(id)=>{
+            if(await mostrarConfirmacion('Eliminar','¿Eliminar este reporte?')){
+                await db.collection('reportesHistorial').doc(id).delete();
+                mostrarAlerta('Eliminado','Reporte eliminado','success');
+                cargarHistorial();
+            }
+        };
+
+        async function cargarEstadisticas(){
+            if(!syncEnabled||!currentUser){ document.getElementById('contenidoEstadisticas').innerHTML='<div class="text-center py-8 text-red-400">⚠️ Sin conexión</div>'; return; }
+            document.getElementById('contenidoEstadisticas').innerHTML='<div class="text-center py-8"><div class="inline-block w-8 h-8 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div><p class="mt-2 text-slate-400">Cargando...</p></div>';
+            try{
+                const reports=await db.collection('reportesHistorial').get();
+                let totalServiciosGlobal=0, serviciosMap=new Map();
+                reports.forEach(doc=>{ const d=doc.data(); totalServiciosGlobal+=d.totalServicios||0; if(d.servicios) d.servicios.forEach(s=>{ const cant = s.items ? s.items.length : s.cantidad; serviciosMap.set(s.nombre,(serviciosMap.get(s.nombre)||0)+cant); }); });
+                const serviciosOrdenados=Array.from(serviciosMap.entries()).sort((a,b)=>b[1]-a[1]);
+                const totalReportes=reports.size, promedio=totalReportes>0?Math.round(totalServiciosGlobal/totalReportes):0;
+                let html=`<div class="space-y-6"><div class="grid grid-cols-2 md:grid-cols-4 gap-3"><div class="stat-card p-3 rounded-lg text-center"><p class="text-2xl font-black text-red-500">${totalReportes}</p><p class="text-[10px] text-slate-400">Reportes</p></div><div class="stat-card p-3 rounded-lg text-center"><p class="text-2xl font-black text-red-500">${totalServiciosGlobal}</p><p class="text-[10px] text-slate-400">Servicios</p></div><div class="stat-card p-3 rounded-lg text-center"><p class="text-2xl font-black text-red-500">${promedio}</p><p class="text-[10px] text-slate-400">Promedio</p></div><div class="stat-card p-3 rounded-lg text-center"><p class="text-2xl font-black text-red-500">${serviciosMap.size}</p><p class="text-[10px] text-slate-400">Tipos</p></div></div><div class="stat-card p-4 rounded-lg"><h4 class="font-bold text-white mb-4 text-center">📊 Distribución de Servicios</h4><div class="flex flex-col lg:flex-row gap-6 items-center"><div class="chart-container w-full lg:w-64 h-64"><canvas id="serviciosChart"></canvas></div><div class="flex-1 w-full max-h-80 overflow-y-auto"><div class="space-y-2">${serviciosOrdenados.map(([n,c],i)=>{ const p=totalServiciosGlobal>0?((c/totalServiciosGlobal)*100).toFixed(1):0; return `<div class="servicio-stat-item rounded-lg"><div class="flex items-center flex-1"><span class="color-indicator" style="background-color:${coloresGrafico[i%coloresGrafico.length]}"></span><span class="text-sm font-medium flex-1">${n}</span><span class="text-sm font-bold text-red-400 mr-3">${c}</span><span class="text-xs text-slate-400 w-12">${p}%</span></div><div class="progress-bar flex-1 ml-2"><div class="progress-fill" style="width:${p}%"></div></div></div>`; }).join('')}</div></div></div></div></div>`;
+                document.getElementById('contenidoEstadisticas').innerHTML=html;
+                if(serviciosOrdenados.length>0){
+                    const ctx=document.getElementById('serviciosChart').getContext('2d');
+                    if(chartInstance) chartInstance.destroy();
+                    chartInstance=new Chart(ctx,{type:'doughnut',data:{labels:serviciosOrdenados.map(s=>s[0]),datasets:[{data:serviciosOrdenados.map(s=>s[1]),backgroundColor:serviciosOrdenados.map((_,i)=>coloresGrafico[i%coloresGrafico.length]),borderColor:'#1e293b',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'bottom',labels:{color:document.body.classList.contains('light-mode')?'#1e293b':'#f1f5f9',font:{size:10}}},tooltip:{callbacks:{label:function(ctx){const label=ctx.label||'',val=ctx.raw||0,total=ctx.dataset.data.reduce((a,b)=>a+b,0),p=((val/total)*100).toFixed(1);return `${label}: ${val} servicios (${p}%)`;}}}},cutout:'40%'}});
+                }
+            }catch(e){ document.getElementById('contenidoEstadisticas').innerHTML=`<div class="text-center py-8 text-red-400">Error: ${e.message}</div>`; }
+        }
+
+        async function obtenerSiguienteNumero(nombre){
+            if(!syncEnabled||!currentUser){ contadores[nombre]=(contadores[nombre]||0)+1; return contadores[nombre]; }
+            const docRef=db.collection('contadoresGlobales').doc('servicios');
+            try{ return await db.runTransaction(async t=>{ const doc=await t.get(docRef); const val=(doc.exists?doc.data()[nombre]:0)+1; t.set(docRef,{[nombre]:val},{merge:true}); return val; }); }catch(e){ contadores[nombre]=(contadores[nombre]||0)+1; return contadores[nombre]; }
+        }
+
+        async function resetearContadores(){
+            if(await mostrarConfirmacion('⚠️ Reiniciar Contadores','¿Reiniciar TODOS los contadores?')){
+                if(syncEnabled&&currentUser) await db.collection('contadoresGlobales').doc('servicios').set({});
+                contadores={};
+                mostrarAlerta('Reiniciado','Contadores reiniciados','success');
+            }
+        }
+
+        // RENDER FUNCTIONS
+        function renderizarPersonal(){
+            const vacia=document.getElementById('personalVacia'), cont=document.getElementById('contenedorPersonal');
+            if(personal.length===0){ vacia.classList.remove('hidden'); cont.classList.add('hidden'); return; }
+            vacia.classList.add('hidden'); cont.classList.remove('hidden'); cont.innerHTML='';
+            personal.forEach((p,idx)=>{
+                const div=document.createElement('div');
+                div.className='personal-item p-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2';
+                div.innerHTML=`<div><div class="personal-nombre text-sm font-semibold">${escapeHtml(p.nombre)}</div><div class="personal-info text-xs">${escapeHtml(p.jerarquia)} - ${escapeHtml(p.cargo)}</div><div class="personal-estado ${getPersonalEstadoClase(p.estado)} text-xs">${getPersonalEstadoIcono(p.estado)} ${p.estado}</div></div><div class="flex gap-2"><button class="btn-editar-personal px-3 py-1 rounded-lg bg-blue-600 text-white text-xs" data-idx="${idx}">✏️</button><button class="btn-eliminar-personal px-3 py-1 rounded-lg bg-red-600 text-white text-xs" data-idx="${idx}">🗑️</button></div>`;
+                cont.appendChild(div);
+            });
+            document.querySelectorAll('.btn-editar-personal').forEach(b=>b.onclick=()=>editarPersonal(parseInt(b.dataset.idx)));
+            document.querySelectorAll('.btn-eliminar-personal').forEach(b=>b.onclick=()=>eliminarPersonal(parseInt(b.dataset.idx)));
+        }
+
+        function editarPersonal(idx){
+            const p=personal[idx];
+            document.getElementById('personalNombre').value=p.nombre;
+            document.getElementById('personalJerarquia').value=p.jerarquia;
+            document.getElementById('personalCargo').value=p.cargo;
+            document.getElementById('personalEstado').value=p.estado;
+            editandoPersonalIndex=idx;
+            document.getElementById('modalPersonalTitle').textContent='✏️ Editar Funcionario';
+            document.getElementById('modalPersonal').classList.remove('hidden');
+        }
+
+        async function eliminarPersonal(idx){ personal.splice(idx,1); renderizarPersonal(); await guardarDatos(); mostrarAlerta('Eliminado','Funcionario eliminado','info'); }
+        function limpiarPersonal(){ if(personal.length) mostrarConfirmacion('Limpiar personal','¿Eliminar TODO el personal?').then(c=>{ if(c){ personal=[]; renderizarPersonal(); guardarDatos(); } }); }
+
+        function renderizarUnidades(){
+            const vacia=document.getElementById('unidadesVacia'), cont=document.getElementById('contenedorUnidades');
+            if(unidades.length===0){ vacia.classList.remove('hidden'); cont.classList.add('hidden'); return; }
+            vacia.classList.add('hidden'); cont.classList.remove('hidden'); cont.innerHTML='';
+            unidades.forEach((u,idx)=>{
+                const div=document.createElement('div');
+                div.className='unidad-item p-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2';
+                div.innerHTML=`<div><div class="unidad-nombre text-sm font-semibold">${escapeHtml(u.nombre)}</div><div class="unidad-estado ${getEstadoClase(u.estado)} text-xs">${getEstadoIcono(u.estado)} ${u.estado}</div>${u.detalle?`<div class="unidad-detalle text-xs">📝 ${escapeHtml(u.detalle)}</div>`:''}</div><button class="btn-eliminar-unidad px-3 py-1 rounded-lg bg-red-600 text-white text-xs" data-idx="${idx}">🗑️</button>`;
+                cont.appendChild(div);
+            });
+            document.querySelectorAll('.btn-eliminar-unidad').forEach(b=>b.onclick=()=>eliminarUnidad(parseInt(b.dataset.idx)));
+        }
+
+        function agregarUnidad(n,e,d){ if(!n) return; const idx=unidades.findIndex(u=>u.nombre===n); if(idx!==-1) unidades[idx]={nombre:n,estado:e,detalle:d||''}; else unidades.push({nombre:n,estado:e,detalle:d||''}); renderizarUnidades(); guardarDatos(); }
+        async function eliminarUnidad(idx){ unidades.splice(idx,1); renderizarUnidades(); await guardarDatos(); mostrarAlerta('Eliminado','Unidad eliminada','info'); }
+        function limpiarUnidades(){ if(unidades.length) mostrarConfirmacion('Limpiar unidades','¿Eliminar TODAS las unidades?').then(c=>{ if(c){ unidades=[]; renderizarUnidades(); guardarDatos(); } }); }
+
+        function renderizarServicios(){
+            const vacia=document.getElementById('listaVacia'), cont=document.getElementById('contenedorItems');
+            if(servicios.length===0){ vacia.classList.remove('hidden'); cont.classList.add('hidden'); document.getElementById('totalGeneral').textContent='0'; actualizarReportesPorDia(); return; }
+            vacia.classList.add('hidden'); cont.classList.remove('hidden'); cont.innerHTML='';
+            [...servicios].sort((a,b)=>a.nombre.localeCompare(b.nombre)).forEach(s=>{
+                const cantidad = s.items ? s.items.length : s.cantidad || 0;
+                const numeros = s.items ? s.items.map(i => i.numero).sort((a,b)=>a-b) : (s.numeros || []);
+                const div=document.createElement('div');
+                div.className='servicio-item p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+                div.innerHTML=`<div><div class="servicio-nombre text-sm font-semibold">${escapeHtml(s.nombre)}</div><div class="servicio-rango text-xs">${rangoTexto(numeros)}</div></div><div class="flex gap-3"><button class="btn-menos w-8 h-8 rounded-lg bg-slate-700 hover:bg-red-600 text-white font-bold" data-nombre="${s.nombre}">-</button><span class="servicio-cantidad text-xl font-black w-10 text-center">${cantidad}</span><button class="btn-mas w-8 h-8 rounded-lg bg-slate-700 hover:bg-red-600 text-white font-bold" data-nombre="${s.nombre}">+</button><button class="btn-eliminar-servicio text-red-400 text-lg px-2" data-nombre="${s.nombre}">🗑️</button></div>`;
+                cont.appendChild(div);
+            });
+            document.querySelectorAll('.btn-menos').forEach(b=>b.onclick=()=>modificarCantidad(b.dataset.nombre,-1));
+            document.querySelectorAll('.btn-mas').forEach(b=>b.onclick=()=>modificarCantidad(b.dataset.nombre,1));
+            document.querySelectorAll('.btn-eliminar-servicio').forEach(b=>b.onclick=()=>eliminarServicio(b.dataset.nombre));
+            document.getElementById('totalGeneral').textContent=totalServicios();
+            actualizarReportesPorDia();
+        }
+
+        async function modificarCantidad(nom,delta){
+            const idx=servicios.findIndex(s=>s.nombre===nom);
+            if(idx===-1) return;
+            const cantidadActual = servicios[idx].items ? servicios[idx].items.length : (servicios[idx].cantidad || 0);
+            const nueva = cantidadActual + delta;
+            if(nueva <= 0){
+                eliminarServicio(nom);
+            } else if(delta > 0){
+                for(let i=0;i<delta;i++){
+                    const nuevoNum = await obtenerSiguienteNumero(nom);
+                    const nuevoItem = {
+                        numero: nuevoNum,
+                        timestamp: new Date().toISOString()
+                    };
+                    if(!servicios[idx].items) servicios[idx].items = [];
+                    servicios[idx].items.push(nuevoItem);
+                    if(servicios[idx].numeros) delete servicios[idx].numeros;
+                }
+                servicios[idx].items.sort((a,b)=>a.numero - b.numero);
+                renderizarServicios();
+                await guardarDatos();
+            } else if(delta < 0){
+                for(let i=0;i<Math.abs(delta);i++) servicios[idx].items.pop();
+                renderizarServicios();
+                await guardarDatos();
+            }
+        }
+
+        async function eliminarServicio(nom){ servicios=servicios.filter(s=>s.nombre!==nom); renderizarServicios(); await guardarDatos(); mostrarAlerta('Eliminado',`${nom} eliminado`,'info'); }
+        
+        async function agregarServicio(nom,cant){
+            if(!nom||cant<1) return false;
+            const idx=servicios.findIndex(s=>s.nombre===nom);
+            const nuevosItems = [];
+            for(let i=0;i<cant;i++){
+                const nuevoNum = await obtenerSiguienteNumero(nom);
+                nuevosItems.push({
+                    numero: nuevoNum,
+                    timestamp: new Date().toISOString()
+                });
+            }
+            if(idx!==-1){
+                if(!servicios[idx].items) servicios[idx].items = [];
+                servicios[idx].items.push(...nuevosItems);
+                servicios[idx].items.sort((a,b)=>a.numero - b.numero);
+            } else {
+                servicios.push({nombre:nom, items: nuevosItems});
+            }
+            renderizarServicios();
+            await guardarDatos();
+            mostrarAlerta('Agregado',`${cant}x ${nom}`,'success');
+            return true;
+        }
+        
+        function limpiarServicios(){ if(servicios.length) mostrarConfirmacion('Limpiar servicios','¿Eliminar TODOS los servicios?').then(c=>{ if(c){ servicios=[]; renderizarServicios(); guardarDatos(); } }); }
+
+        function renderizarObservaciones(){
+            const vacia=document.getElementById('observacionesVacia'), cont=document.getElementById('contenedorObservaciones');
+            if(observaciones.length===0){ vacia.classList.remove('hidden'); cont.classList.add('hidden'); return; }
+            vacia.classList.add('hidden'); cont.classList.remove('hidden'); cont.innerHTML='';
+            observaciones.forEach((o,idx)=>{
+                const div=document.createElement('div');
+                div.className='flex justify-between items-start p-3 border-b border-slate-800';
+                div.innerHTML=`<div class="flex gap-2"><span class="text-blue-400 text-lg">•</span><span class="text-sm text-slate-300">${escapeHtml(o.texto)}</span></div><button class="btn-del-obs text-red-400 px-2" data-idx="${idx}">🗑️</button>`;
+                cont.appendChild(div);
+            });
+            document.querySelectorAll('.btn-del-obs').forEach(b=>b.onclick=async()=>{ observaciones.splice(parseInt(b.dataset.idx),1); renderizarObservaciones(); await guardarDatos(); });
+        }
+
+        function agregarObservacion(){
+            const t=document.getElementById('nuevaObservacion').value.trim();
+            if(!t){ mostrarAlerta('Campo vacío','Escriba una observación','warning'); return; }
+            observaciones.push({texto:t});
+            renderizarObservaciones();
+            document.getElementById('nuevaObservacion').value='';
+            guardarDatos();
+            mostrarAlerta('Agregado','Observación agregada','success');
+        }
+        function limpiarObservaciones(){ if(observaciones.length) mostrarConfirmacion('Limpiar observaciones','¿Eliminar TODAS las observaciones?').then(c=>{ if(c){ observaciones=[]; renderizarObservaciones(); guardarDatos(); } }); }
+
+        async function guardarDatos(){
+            const datos={turno:document.getElementById('turno').value,jefeTurno:document.getElementById('jefeTurno').value,fechaInicio:document.getElementById('fechaInicio').value,fechaFin:document.getElementById('fechaFin').value,servicios,observaciones,unidades,personal,contadores};
+            localStorage.setItem('reporteBomberosPedraza',JSON.stringify(datos));
+            if(syncEnabled && currentUser) await syncToFirestore();
+        }
+
+        function cargarDatosLocales(){
+            const g=localStorage.getItem('reporteBomberosPedraza');
+            if(!g) return false;
+            try{
+                const d=JSON.parse(g);
+                document.getElementById('turno').value=d.turno||'A';
+                document.getElementById('jefeTurno').value=d.jefeTurno||'';
+                document.getElementById('fechaInicio').value=d.fechaInicio||'';
+                document.getElementById('fechaFin').value=d.fechaFin||'';
+                if(d.servicios) servicios=d.servicios;
+                if(d.observaciones) observaciones=d.observaciones;
+                if(d.unidades) unidades=d.unidades;
+                if(d.personal) personal=d.personal;
+                if(d.contadores) contadores=d.contadores;
+                renderizarServicios(); renderizarObservaciones(); renderizarUnidades(); renderizarPersonal(); actualizarReportesPorDia();
+                return true;
+            }catch(e){ return false; }
+        }
+
+        function exportarCSV(){
+            let csv="=== PERSONAL ===\nNombre,Jerarquía,Cargo,Estado\n";
+            personal.forEach(p=>csv+=`"${p.nombre}","${p.jerarquia}","${p.cargo}","${p.estado}"\n`);
+            csv+="\n=== UNIDADES ===\nUnidad,Estado,Detalles\n";
+            unidades.forEach(u=>csv+=`"${u.nombre}","${u.estado}","${(u.detalle||'').replace(/"/g,'""')}"\n`);
+            csv+="\n=== SERVICIOS ===\nServicio,Cantidad,Números\n";
+            servicios.forEach(s=>{
+                const numeros = s.items ? s.items.map(i => i.numero).sort((a,b)=>a-b) : [];
+                csv+=`"${s.nombre}",${numeros.length},"${rangoTexto(numeros)}"\n`;
+            });
+            const blob=new Blob([csv],{type:'text/csv'}), a=document.createElement('a'), url=URL.createObjectURL(blob);
+            a.href=url; a.download=`reporte_${new Date().toISOString().split('T')[0]}.csv`; a.click(); URL.revokeObjectURL(url);
+            mostrarAlerta('Exportado','CSV generado','success');
+        }
+
+        function compartir(){
+            const jefe=document.getElementById('jefeTurno').value.trim();
+            if(!jefe){ mostrarAlerta('Error','Complete Jefe de Turno','warning'); return; }
+            let txt=`🚒 BOMBEROS PEDRAZA\nTURNO: ${document.getElementById('turno').value}\nJEFE: ${jefe}\n📅 ${document.getElementById('fechaInicio').value||'N/D'} al ${document.getElementById('fechaFin').value||'N/D'}\n\n📊 SERVICIOS: ${totalServicios()}\n👥 PERSONAL: ${personal.length}\n🚒 UNIDADES: ${unidades.length}`;
+            if(navigator.share) navigator.share({title:'Reporte Bomberos',text:txt});
+            else navigator.clipboard.writeText(txt).then(()=>mostrarAlerta('Copiado','Reporte copiado'));
+        }
+
+        function generarPDF(){
+            const jefe=document.getElementById('jefeTurno').value.trim();
+            if(!jefe){ mostrarAlerta('Error','Complete Jefe de Turno','warning'); return; }
+            const w=window.open('','_blank');
+            w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Reporte Bomberos</title><style>body{font-family:Arial;margin:40px}h1{color:#b91c1c;text-align:center}table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid #ccc}th{background:#f3f4f6}</style></head><body><h1>🚒 BOMBEROS PEDRAZA</h1><h2>REPORTE DE GUARDIA 72H</h2><p><strong>Turno:</strong> ${document.getElementById('turno').value}</p><p><strong>Jefe:</strong> ${escapeHtml(jefe)}</p><p><strong>Fechas:</strong> ${document.getElementById('fechaInicio').value||'N/D'} al ${document.getElementById('fechaFin').value||'N/D'}</p><h2>📊 TOTAL SERVICIOS: ${totalServicios()}</h2><h2>👥 PERSONAL (${personal.length})</h2><tr><th>Nombre</th><th>Jerarquía</th><th>Cargo</th><th>Estado</th>${personal.map(p=>`<tr><td>${escapeHtml(p.nombre)}</td><td>${escapeHtml(p.jerarquia)}</td><td>${escapeHtml(p.cargo)}</td><td>${p.estado}</td></tr>`).join('')}</table><h2>🚒 UNIDADES (${unidades.length})</h2><tr><th>Unidad</th><th>Estado</th><th>Detalle</th>${unidades.map(u=>`<tr><td>${escapeHtml(u.nombre)}</td><td>${u.estado}</td><td>${escapeHtml(u.detalle||'')}</td></tr>`).join('')}</table><p style="margin-top:40px;text-align:center">"DISCIPLINA Y ABNEGACIÓN"<br>${new Date().toLocaleString()}</p></body></html>`);
+            w.document.close();
+            setTimeout(()=>w.print(),500);
+        }
+
+        function inicializarFechas(){
+            if(!document.getElementById('fechaInicio').value){
+                const h=new Date();
+                document.getElementById('fechaInicio').value=h.toISOString().split('T')[0];
+                const f=new Date(h); f.setDate(h.getDate()+3);
+                document.getElementById('fechaFin').value=f.toISOString().split('T')[0];
+            }
+            actualizarReportesPorDia();
+        }
+
+        function cargarCatalogo(){
+            const sel=document.getElementById('selectServicio');
+            sel.innerHTML='<option value="">-- Seleccione --</option>';
+            CATALOGO_SERVICIOS.forEach(s=>{ const o=document.createElement('option'); o.value=s; o.textContent=s; sel.appendChild(o); });
+        }
+
+        function filtrarCatalogo(){
+            const b=document.getElementById('buscarServicio').value.toLowerCase();
+            Array.from(document.getElementById('selectServicio').options).forEach(o=>{ if(o.value&&o.value.toLowerCase().includes(b)) o.style.display=''; else if(o.value) o.style.display='none'; });
+        }
+
+        function toggleModoOscuro(){ document.body.classList.toggle('light-mode'); document.getElementById('btnModoOscuro').textContent=document.body.classList.contains('light-mode')?'🌞':'🌙'; }
+        function escapeHtml(s){ if(!s) return ''; return s.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+
+        // INICIAR APLICACIÓN
+        async function iniciarApp(){
+            if(!firebaseOK){
+                estadoDiv.innerHTML='❌ Error de conexión con Firebase SDK';
+                estadoDiv.className='mb-4 p-2 rounded-xl text-center text-xs font-bold bg-red-800/50 text-red-300';
+                syncEnabled=false;
+                cargarDatosLocales();
+                inicializarFechas();
+                return;
+            }
+            try{
+                await auth.signInAnonymously();
+                currentUser=auth.currentUser;
+                syncEnabled=true;
+                estadoDiv.innerHTML='✅ Conectado a Firebase - Datos sincronizados en tiempo real';
+                estadoDiv.className='mb-4 p-2 rounded-xl text-center text-xs font-bold bg-green-800/50 text-green-400';
+                await loadFromFirestore();
+                inicializarFechas();
+                console.log("✅ Firebase conectado - Usuario:", currentUser.uid);
+            }catch(e){
+                console.error("❌ Error de autenticación:", e);
+                estadoDiv.innerHTML='⚠️ Error: Habilite "Autenticación Anónima" en Firebase Console';
+                estadoDiv.className='mb-4 p-2 rounded-xl text-center text-xs font-bold bg-amber-800/50 text-amber-300';
+                syncEnabled=false;
+                cargarDatosLocales();
+                inicializarFechas();
+            }
+        }
+
+        // EVENT LISTENERS
+        document.addEventListener('DOMContentLoaded',()=>{
+            cargarCatalogo(); cargarDatosLocales(); inicializarFechas();
+            
+            document.getElementById('btnAgregarPersonal').onclick=()=>{ editandoPersonalIndex=null; document.getElementById('personalNombre').value=''; document.getElementById('personalJerarquia').value=''; document.getElementById('personalCargo').value=''; document.getElementById('personalEstado').value='Activo'; document.getElementById('modalPersonalTitle').textContent='➕ Agregar Funcionario'; document.getElementById('modalPersonal').classList.remove('hidden'); };
+            document.getElementById('guardarPersonal').onclick=()=>{ const n=document.getElementById('personalNombre').value.trim(), j=document.getElementById('personalJerarquia').value, c=document.getElementById('personalCargo').value.trim(), e=document.getElementById('personalEstado').value; if(!n){ mostrarAlerta('Error','Ingrese nombre','warning'); return; } if(!j){ mostrarAlerta('Error','Seleccione jerarquía','warning'); return; } if(!c){ mostrarAlerta('Error','Ingrese cargo','warning'); return; } if(editandoPersonalIndex!==null) personal[editandoPersonalIndex]={nombre:n,jerarquia:j,cargo:c,estado:e}; else personal.push({nombre:n,jerarquia:j,cargo:c,estado:e}); renderizarPersonal(); guardarDatos(); document.getElementById('modalPersonal').classList.add('hidden'); mostrarAlerta('Guardado','Funcionario guardado','success'); };
+            document.getElementById('cancelarPersonal').onclick=()=>document.getElementById('modalPersonal').classList.add('hidden');
+            document.getElementById('cerrarModalPersonal').onclick=()=>document.getElementById('modalPersonal').classList.add('hidden');
+            document.getElementById('btnLimpiarPersonal').onclick=limpiarPersonal;
+            document.getElementById('btnAgregarUnidad').onclick=()=>{ const u=document.getElementById('selectUnidad').value, e=document.getElementById('selectEstadoUnidad').value, d=document.getElementById('detalleUnidad').value.trim(); if(!u){ mostrarAlerta('Error','Seleccione unidad','warning'); return; } agregarUnidad(u,e,d); document.getElementById('detalleUnidad').value=''; mostrarAlerta('Registrado',`${u} actualizada`,'success'); };
+            document.getElementById('btnLimpiarUnidades').onclick=limpiarUnidades;
+            document.getElementById('btnAgregarServicio').onclick=()=>{ const n=document.getElementById('selectServicio').value, c=parseInt(document.getElementById('cantidadServicio').value)||1; if(!n){ mostrarAlerta('Error','Seleccione servicio','warning'); return; } agregarServicio(n,c); document.getElementById('selectServicio').value=''; document.getElementById('cantidadServicio').value=1; };
+            document.getElementById('btnAgregarPersonalizado').onclick=()=>{ const n=document.getElementById('servicioPersonalizado').value.trim(), c=parseInt(document.getElementById('cantidadPersonalizado').value)||1; if(!n){ mostrarAlerta('Error','Escriba servicio','warning'); return; } agregarServicio(n,c); document.getElementById('servicioPersonalizado').value=''; document.getElementById('cantidadPersonalizado').value=1; };
+            document.getElementById('btnLimpiarTodo').onclick=limpiarServicios;
+            document.getElementById('btnAgregarObservacion').onclick=agregarObservacion;
+            document.getElementById('btnLimpiarObservaciones').onclick=limpiarObservaciones;
+            document.getElementById('btnGuardarReporte').onclick=guardarReporteHistorial;
+            document.getElementById('btnGenerarPDF').onclick=generarPDF;
+            document.getElementById('btnCompartir').onclick=compartir;
+            document.getElementById('btnResetContadores').onclick=resetearContadores;
+            document.getElementById('btnExportarCSV').onclick=exportarCSV;
+            document.getElementById('btnModoOscuro').onclick=toggleModoOscuro;
+            document.getElementById('btnHistorial').onclick=()=>{ document.getElementById('modalHistorial').classList.remove('hidden'); cargarHistorial(); };
+            document.getElementById('btnEstadisticas').onclick=()=>{ document.getElementById('modalEstadisticas').classList.remove('hidden'); cargarEstadisticas(); };
+            document.getElementById('cerrarModalHistorial').onclick=()=>document.getElementById('modalHistorial').classList.add('hidden');
+            document.getElementById('cerrarModalEstadisticas').onclick=()=>document.getElementById('modalEstadisticas').classList.add('hidden');
+            document.getElementById('buscarServicio').oninput=filtrarCatalogo;
+            document.getElementById('fechaInicio').onchange=()=>actualizarReportesPorDia();
+            document.getElementById('fechaFin').onchange=()=>actualizarReportesPorDia();
+            document.querySelectorAll('.sugerencia').forEach(b=>{ b.onclick=()=>{ const t=b.textContent.trim().replace(/[🔧⛽🛠️]/g,'').trim(); const ta=document.getElementById('nuevaObservacion'); ta.value+=(ta.value?'\n':'')+t; }; });
+            document.getElementById('nuevaObservacion').addEventListener('keypress',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); agregarObservacion(); } });
+            setInterval(()=>{ guardarDatos(); console.log('Auto-guardado'); },30000);
+            
+            iniciarApp();
+        });
+    </script>
+</body>
+</html>
